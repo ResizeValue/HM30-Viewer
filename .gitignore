@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+__pycache__/
+*.log
+Direct-HM30.ps1
+*.user
+*.pfx
+*.key
+*.pem
