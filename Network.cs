@@ -16,12 +16,14 @@ internal static class Network
 {
     internal const string A = "192.168.144.25", B = "192.168.144.26";
 
-    internal static async Task<long?> PingUnit(int suffix)
+    internal static Task<long?> PingUnit(int suffix) => PingAddress("192.168.144." + suffix);
+
+    internal static async Task<long?> PingAddress(string address)
     {
         try
         {
             using var ping = new Ping();
-            var ip = IPAddress.Parse("192.168.144." + suffix);
+            var ip = IPAddress.Parse(address);
             var reply = await ping.SendPingAsync(ip, 850);
             if (reply.Status == IPStatus.Success && ip.Equals(reply.Address)) return reply.RoundtripTime;
         }

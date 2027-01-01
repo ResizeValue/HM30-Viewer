@@ -15,6 +15,8 @@ $decoder = $asm.GetType('HM30.Startup').GetMethod("ExtractDecoder",[Reflection.B
 $strings=$asm.GetType('HM30.Localization')
 $flags=[Reflection.BindingFlags]'NonPublic,Static'
 $strings.GetField('FileName',$flags).SetValue($null,"$clean\language.txt")
+$pref=$asm.GetType('HM30.LinkPreference')
+$pref.GetField('FileName',$flags).SetValue($null,"$clean\connection.txt")
 if ($SimulatedLanguage) {[Threading.Thread]::CurrentThread.CurrentUICulture=[Globalization.CultureInfo]::GetCultureInfo($SimulatedLanguage)}
 $win = [Activator]::CreateInstance($asm.GetType('HM30.Viewer'),@($decoder))
 $win.WindowStartupLocation = 'Manual'
@@ -64,6 +66,14 @@ try {
     $resolve=$strings.GetMethod('Resolve',$flags)
     $auto=$resolve.Invoke($null,@([Globalization.CultureInfo]::CurrentUICulture.Name))
     Confirm-State ($picker.SelectedIndex -eq 0 -and $win.Language.IetfLanguageTag -eq $auto) "Auto $auto"
+    $mode = Get-Control ModeBox
+    Confirm-State ($mode.SelectedIndex -eq 0 -and (Get-Control NicPanel).Visibility -eq 'Collapsed') 'Auto connection default'
+    foreach ($choice in 1,2,3,0) {
+        $mode.SelectedIndex = $choice
+        $saved=$pref.GetMethod('Load',$flags).Invoke($null,@())
+        Confirm-State ([int]$pref.GetField('Mode',[Reflection.BindingFlags]'Instance,NonPublic').GetValue($saved) -eq $choice) "Connection preference $choice"
+    }
+    Confirm-State ((Get-Control Restore).Visibility -eq 'Collapsed') 'Switching modes is passive'
     if ($LocalesOnly) {
         foreach ($pair in @{ 'uk-UA'='uk'; 'zh-TW'='zh-Hant'; 'zh-CN'='zh-Hans'; 'zh-HK'='zh-Hant'; 'pt-BR'='pt'; 'en-GB'='en'; 'fr-CA'='fr'; 'de-AT'='de'; 'id-ID'='en' }.GetEnumerator()) {
             Confirm-State ($resolve.Invoke($null,@($pair.Key)) -eq $pair.Value) "Windows $($pair.Key)"
@@ -81,6 +91,7 @@ try {
                 $expected[$pair[0]]=$pair[1]
             }
             $ok=((Get-Control Connect).Content -ceq $expected.Connect -and (Get-Control Instruction).Text -ceq $expected.Instruction -and (Get-Control SourceBox).SelectionBoxItem -ceq $expected.Scan -and (Get-Control CameraTab).Content -ceq $expected.Camera -and (Get-Control LightTitle).Text.StartsWith($expected.Brightness) -and $strings.GetMethod('Preference',$flags).Invoke($null,@()) -eq $code)
+            $ok=$ok -and (Get-Control Diagnose).Content -ceq $expected.RunDiagnostics -and $mode.Items[1].Content -ceq $expected.DirectLink
             Confirm-State $ok "Labels and saved preference $code"
             Save-Ui "language-$code"
         }
@@ -112,6 +123,22 @@ try {
     Wait-Condition { (Get-Control Rate).Text -eq '3000' -and (Get-Control Profile).IsEnabled }
     Save-Ui live
     Confirm-State ((Get-Control Video).Source.PixelWidth -eq 1280) 'TCP 720p'
+    Confirm-State (!$mode.IsEnabled) 'Mode locked while streaming'
+    $probe = [Windows.Threading.DispatcherTimer]::new()
+    $probe.Interval = [TimeSpan]::FromMilliseconds(80)
+    $probe.add_Tick({
+        foreach ($dialog in @($win.OwnedWindows)) {
+            if ($null -eq $dialog -or !$dialog.IsVisible) { continue }
+            $probe.Stop()
+            try { $probe.Tag = ($dialog.Content.Content.Children | ForEach-Object { $_.Text }) -join ' ' }
+            finally { $dialog.Close() }
+        }
+    })
+    $probe.Start()
+    Invoke-Control Diagnose
+    Wait-Condition { !$probe.IsEnabled }
+    $probe.Stop()
+    Confirm-State ($probe.Tag -like '*127.0.0.1*18554*1280*720*' -and (Get-Control Diagnose).IsEnabled) 'Live route and video diagnostics'
     Confirm-State ((Get-Control Rate).Text -eq '3000') 'SIYI read, invalid CRC ignored'
     $picker.SelectedIndex=2
     Wait-Ui 150

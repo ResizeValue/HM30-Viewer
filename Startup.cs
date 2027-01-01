@@ -20,6 +20,11 @@ internal static class Startup
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length != 0 && args[0] == "--hm30-link")
+        {
+            Environment.ExitCode = LinkLease.Serve(args);
+            return;
+        }
         using var guard = new Mutex(false, @"Local\HM30Viewer.Windows");
         bool first;
         try { first = guard.WaitOne(0); }
