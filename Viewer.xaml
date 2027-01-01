@@ -96,9 +96,39 @@
      <RadioButton Name="CameraTab" Content="{DynamicResource UI.Camera}" Click="Tab"/>
     </UniformGrid>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <ScrollViewer.Resources>
+      <Style TargetType="{x:Type ScrollBar}">
+       <Setter Property="Width" Value="8"/>
+       <Setter Property="Margin" Value="5,0,0,0"/>
+       <Setter Property="Template">
+        <Setter.Value>
+         <ControlTemplate TargetType="ScrollBar">
+          <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+           <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+           <Track.Thumb>
+            <Thumb Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#496078" CornerRadius="4"/></ControlTemplate></Thumb.Template></Thumb>
+           </Track.Thumb>
+           <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+          </Track>
+         </ControlTemplate>
+        </Setter.Value>
+       </Setter>
+      </Style>
+     </ScrollViewer.Resources>
      <Grid>
       <StackPanel Name="ConnectPanel">
        <StackPanel Name="Inputs">
+        <TextBlock Style="{StaticResource Label}" Margin="0,4,0,7" Text="{DynamicResource UI.LinkMode}"/>
+        <ComboBox Name="ModeBox" SelectedIndex="0" AutomationProperties.Name="{DynamicResource UI.LinkMode}" ToolTip="{DynamicResource UI.ModeHelp}">
+         <ComboBoxItem Content="{DynamicResource UI.Automatic}"/>
+         <ComboBoxItem Content="{DynamicResource UI.DirectLink}"/>
+         <ComboBoxItem Content="{DynamicResource UI.RouterLink}"/>
+         <ComboBoxItem Content="{DynamicResource UI.WirelessLink}"/>
+        </ComboBox>
+        <StackPanel Name="NicPanel" Visibility="Collapsed">
+         <TextBlock Style="{StaticResource Label}" Text="{DynamicResource UI.NicChoice}"/>
+         <ComboBox Name="NicBox" AutomationProperties.Name="{DynamicResource UI.NicChoice}"/>
+        </StackPanel>
         <TextBlock Style="{StaticResource Label}" Text="{DynamicResource UI.Source}"/>
         <ComboBox Name="SourceBox" SelectedIndex="0">
          <ComboBoxItem Content="{DynamicResource UI.Scan}"/><ComboBoxItem Content="{DynamicResource UI.CameraA}"/>
@@ -112,10 +142,13 @@
         </ComboBox>
        </StackPanel>
        <CheckBox Name="Retry" IsChecked="True" Content="{DynamicResource UI.Retry}" Margin="0,16,0,0"/>
-       <Button Name="Connect" Background="{StaticResource Mint}" Foreground="#102620" Content="{DynamicResource UI.Connect}" Margin="0,18,0,22" Height="44" FontSize="16" Click="Toggle"/>
+       <Button Name="Connect" Background="{StaticResource Mint}" Foreground="#102620" Content="{DynamicResource UI.Connect}" Margin="0,13,0,10" Height="44" FontSize="16" Click="Toggle"/>
+       <Button Name="Restore" Content="{DynamicResource UI.RestoreLink}" Click="RestoreNetwork" Visibility="Collapsed" Margin="0,0,0,10"/>
+       <Button Name="Diagnose" Click="DiagnoseNetwork" Margin="0,0,0,12" Content="{DynamicResource UI.RunDiagnostics}"/>
        <Border Height="1" Background="#304052"/>
        <TextBlock Style="{StaticResource Label}" Text="{DynamicResource UI.Network}"/>
        <TextBlock Name="Adapter" Style="{StaticResource Note}"/>
+       <TextBlock Name="RouteInfo" Style="{StaticResource Note}" Foreground="{StaticResource Mint}" Visibility="Collapsed" Margin="0,4,0,0"/>
        <Grid Margin="0,9,6,0" Name="Units">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition MinHeight="24" Height="Auto"/><RowDefinition MinHeight="24" Height="Auto"/></Grid.RowDefinitions>

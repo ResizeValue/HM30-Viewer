@@ -2,9 +2,9 @@
 
 [Download the latest Windows x64 release](https://github.com/ResizeValue/HM30-Viewer/releases/latest) · [Version history](https://github.com/ResizeValue/HM30-Viewer/releases)
 
-View a SIYI camera over Wi-Fi or Ethernet. Extract the release ZIP and open **HM30 Viewer.exe**, or download **HM30-Viewer-win-x64.exe** directly. An internet connection is optional for viewing. The program never reconfigures your network adapter.
+View a SIYI camera over Wi-Fi or Ethernet. Extract the release ZIP and open **HM30 Viewer.exe**, or download **HM30-Viewer-win-x64.exe** directly. An internet connection is optional for viewing.
 
-Independent Windows x64 RTSP viewer for Windows 10 version 1803 or newer with .NET Framework 4.7.2 or later, or Windows 11. Run HM30 Viewer.exe. No installer, administrator rights, online account or separate media player required. The app caches its embedded FFmpeg executable under %LOCALAPPDATA%\HM30 Viewer and saves PNG captures in Pictures\HM30.
+Independent Windows x64 RTSP viewer for Windows 10 version 1803 or newer with .NET Framework 4.7.2 or later, or Windows 11. No installer, online account or separate media player required. Windows administrator approval is needed only for temporary network changes. The app caches its embedded FFmpeg executable under %LOCALAPPDATA%\HM30 Viewer and saves PNG captures in Pictures\HM30.
 
 ## Automatic updates
 
@@ -21,8 +21,21 @@ Use the language list in the top right to switch instantly. Manual selection is 
 ## Getting started
 
 1. Connect the camera to the air unit and check the link between the two powered HM30 units. Follow the manufacturer's instructions for antennas and power.
-2. Connect the PC to the ground unit's LAN port or its Wi-Fi network if available. Windows chooses the network route. If both adapters are on the same subnet, disconnect the unused one. On an isolated cable without DHCP, use an unused address such as 192.168.144.111 with mask 255.255.255.0 and leave gateway and DNS empty. Restore the previous adapter settings afterwards.
+2. Connect the PC to the ground unit directly, over a router or by Wi-Fi. In **Link → Connection mode**, leave **Auto** selected or choose the connection you are using.
 3. Click “Підключити”. The automatic profile tries 192.168.144.25 and .26 on port 8554, starting with /main.264, then /video1, /video2 and /ch01.264. Choose TCP or UDP explicitly if needed. Custom RTSP input takes a numeric IPv4 address and a path without credentials. “Як підключити” opens the Ukrainian setup guide. F11 toggles full screen. Esc exits full screen.
+
+## Switching networks
+
+Click **Stop** before switching. Select a mode and, if needed, a specific network adapter, then click **Connect**. The viewer remembers the selection per Windows user. Selecting a mode or opening the app alone makes no network changes.
+
+- **Auto** first uses the current Windows route. If neither camera nor module responds, it looks for an adapter on the HM30 subnet, a configured route with a responding gateway or a single active Ethernet adapter. Choose a specific adapter when several cables are connected. Use Auto for custom addresses outside the four HM30 addresses below.
+- **Direct cable** connects the PC's Ethernet port to the ground unit. Keep Wi-Fi connected for internet access. If needed, the viewer offers to add 192.168.144.111/32 for the session. Use this only if the address is free.
+- **Via router** uses a configured route to the HM30 subnet, a shared LAN or the selected adapter's gateway. The router must already provide access to 192.168.144.0/24.
+- **Wi-Fi** uses a wireless adapter with a 192.168.144.x address. Join the ground unit's Wi-Fi network in Windows first.
+
+When temporary routes are needed, confirm the prompt in the viewer and approve the Windows elevation request. These routes affect all programs on the PC but cover only 192.168.144.11, .12, .25 and .26. The viewer leaves the default gateway, DNS, DHCP and saved routes unchanged. **Stop**, **Restore network** or closing the viewer removes the routes and address added for this session. If cleanup fails, reconnect the adapter or restart Windows.
+
+Open **Diagnostics** to see adapter status, module replies, the route to each camera, RTSP port availability and the active video resolution and transport. An open port alone does not confirm playback.
 
 ## Controls
 
@@ -44,7 +57,7 @@ For SIYI addresses the viewer checks the ground unit (.12) and air unit (.11) ev
 
 ## Building and testing
 
-Run python check-languages.py to check keys, placeholders and technical terms. After building, run powershell.exe -NoProfile -STA -File test.ps1 -LocalesOnly -SimulatedLanguage uk-UA to check language selection, manual switching and localized controls.
+Run python check-languages.py to check keys, placeholders and technical terms. After building, run powershell.exe -NoProfile -STA -File test.ps1 -LocalesOnly -SimulatedLanguage uk-UA to check language selection, manual switching and localized controls. Run powershell.exe -NoProfile -File test-links.ps1 to test simulated adapter selection and read-only Windows route lookup.
 
 Extract the included unmodified FFmpeg 8.1.4 source archive from https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz into a Linux build directory. SHA-256 is 8155BDAF6640BFCEC206D543A152832D1737A225EB64EDF7D9E4F912F0F04BAC. From inside that source tree run bash /path/to/build-media.sh with the x86_64-w64-mingw32 GCC toolchain, NASM and make on PATH. Copy ffmpeg.exe, COPYING.LGPLv2.1 and the tar.xz to obj/media in this project. Use dotnet build HM30.csproj -c Release on Windows with .NET Framework 4.7.2 targeting pack. Run package.ps1 after a successful build.
 

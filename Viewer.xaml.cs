@@ -18,7 +18,7 @@ namespace HM30;
 public partial class Viewer : Window
 {
     readonly Player player;
-    internal bool CanRestart => session == null && !busy && IsEnabled && !IsMouseCaptureWithin;
+    internal bool CanRestart => session == null && !busy && !diagnosing && IsEnabled && !IsMouseCaptureWithin;
     readonly DispatcherTimer toast = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
     readonly DispatcherTimer diagnostics = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
     bool measuring, groundUp, airUp;
@@ -41,6 +41,7 @@ public partial class Viewer : Window
             if (active != null && !busy) ReadCamera(Profile, null);
         };
         InitializeLanguages();
+        InitializeLinks();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         SourceBox.SelectionChanged += (_, _) => UpdateRoute();
@@ -55,7 +56,7 @@ public partial class Viewer : Window
         };
         Loaded += (_, _) => { CheckUnits(); diagnostics.Start(); };
         diagnostics.Tick += (_, _) => { CheckUnits(); PollRecorder(); };
-        Closing += (_, _) => { session?.Cancel(); generation++; toast.Stop(); diagnostics.Stop(); };
+        Closing += (_, _) => { closing = true; session?.Cancel(); generation++; toast.Stop(); diagnostics.Stop(); };
         UpdateRoute();
         Levels();
     }
@@ -98,7 +99,7 @@ public partial class Viewer : Window
             groundUp = replies[0].HasValue; airUp = replies[1].HasValue;
             lastPings = replies;
             DisplayPings(replies);
-            if (session == null && Units.Visibility == Visibility.Visible)
+            if (session == null && Units.Visibility == Visibility.Visible && !linkError)
             {
                 Adapter.Text = RouteForDisplay(Network.A);
                 if (groundUp || airUp)
@@ -131,7 +132,8 @@ public partial class Viewer : Window
                 Message(Status, "Disconnected");
                 Indicator.Fill = Brushes.SlateGray;
             }
-            Message(Hint, uri.Host.StartsWith("192.168.144.") && !Adapter.Text.Contains("192.168.144.")
+            Message(Hint, ModeBox.SelectedIndex != (int)LinkMode.Router &&
+                uri.Host.StartsWith("192.168.144.") && !Adapter.Text.Contains("192.168.144.")
                 ? "WrongNetwork" : "CheckPower");
         }
         catch (FormatException) { Units.Visibility = Visibility.Collapsed; Message(Hint, "BadUrl"); Adapter.Text = "—"; }
@@ -192,6 +194,9 @@ public partial class Viewer : Window
             new[] { Transport.SelectedIndex == 1 ? "tcp" : "udp" };
         session = new CancellationTokenSource();
         var stop = session.Token;
+        linkError = false;
+        restoreRequested = false;
+        Inputs.ToolTip = T("LinkStopFirst");
         Connect.Content = T("Stop"); Inputs.IsEnabled = false; Inputs.Opacity = .65;
         outcomeKey = null;
         Outcome.Text = detail = "";
@@ -206,6 +211,10 @@ public partial class Viewer : Window
             Idle("Stopped", "Restart", false);
             UpdateRoute();
         }
+        catch (LinkProblem ex)
+        {
+            ShowLinkFailure(ex.Message);
+        }
         catch (Exception ex)
         {
             detail = ex.Message;
@@ -214,6 +223,10 @@ public partial class Viewer : Window
         }
         finally
         {
+            bool restored = await ReleaseLink();
+            if (!restored) ShowLinkFailure(T("LinkRestoreFailed"));
+            else if (restoreRequested) Notify(T("LinkRestored"));
+            Inputs.ToolTip = null;
             session.Dispose(); session = null;
             Inputs.Opacity = 1; Inputs.IsEnabled = Connect.IsEnabled = true;
             Connect.Content = T("Connect");
@@ -224,8 +237,20 @@ public partial class Viewer : Window
     {
         Uri last = null;
         string preferred = null;
+        bool tryAlternative = false;
         do
         {
+            stop.ThrowIfCancellationRequested();
+            if (!await PrepareLink(uris, tryAlternative, stop))
+            {
+                string missing = LinkPlan.Missing(selection.Mode);
+                Message(Hint, missing);
+                Message(Instruction, "LinkWaiting");
+                if (Retry.IsChecked != true) return missing;
+                await Task.Delay(2500, stop);
+                continue;
+            }
+            stop.ThrowIfCancellationRequested();
             var offline = new HashSet<string>();
             bool found = false, lost = false;
             foreach (var uri in uris.OrderByDescending(u => u == last))
@@ -236,6 +261,11 @@ public partial class Viewer : Window
                 checkingHost = uri.Host;
                 Hint.Text = Instruction.Text = T("Checking", uri.Host);
                 if (!await Network.Available(uri, stop)) { offline.Add(uri.Host); continue; }
+                if (chosen != null && !chosen.Matches(uri.Host))
+                {
+                    offline.Add(uri.Host);
+                    continue;
+                }
                 found = true;
                 checkingHost = null;
                 foreach (var mode in protocols.OrderByDescending(p => p == preferred))
@@ -258,6 +288,13 @@ public partial class Viewer : Window
             stop.ThrowIfCancellationRequested();
             checkingHost = null;
             var reason = lost ? "Interrupted" : found ? "NoStream" : CameraHintKey();
+            if (!found && selection.Mode == LinkMode.Auto && !tryAlternative && lease == null &&
+                IpRoutes.Hosts.Contains(uris[0].Host))
+            {
+                tryAlternative = true;
+                continue;
+            }
+            tryAlternative = !found && lease != null;
             Message(Hint, reason);
             if (Retry.IsChecked != true) return reason;
             Message(Welcome, lost ? "Lost" : "NoVideo");
@@ -331,7 +368,7 @@ public partial class Viewer : Window
     {
         try
         {
-            Clipboard.SetText(string.Join(Environment.NewLine, "HM30 Viewer " + VersionLabel, Adapter.Text, Status.Text,
+            Clipboard.SetText(string.Join(Environment.NewLine, "HM30 Viewer " + VersionLabel, ModeBox.Text, Adapter.Text, RouteInfo.Text, Status.Text,
                 Units.Visibility == Visibility.Visible ? $"HM30 .12: {Ground.Text}, .11: {Air.Text}" : "",
                 Hint.Text, Details.Text, DeviceInfo.Text, Outcome.Text, detail));
             Notify(T("Copied"));

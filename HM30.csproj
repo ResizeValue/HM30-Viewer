@@ -8,7 +8,7 @@
     <AssemblyName>HM30 Viewer</AssemblyName>
     <RootNamespace>HM30</RootNamespace>
     <ApplicationIcon>viewer.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
